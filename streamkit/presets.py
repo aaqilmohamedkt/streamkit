@@ -70,23 +70,21 @@ def check_ceiling(total_kbps: int, max_kbps: Optional[int], headroom_percent: in
     return []
 
 
-_PORTRAIT_PRESET_TABLE = (
-    ("720x1280p30", 720, 1280, 30, 3500),
-    ("1080x1920p30", 1080, 1920, 30, 5000),
-    ("1080x1920p60", 1080, 1920, 60, 7000),
-)
+PORTRAIT_PRESETS = [
+    Preset("portrait-720x1280-30", 720, 1280, 30, 4000),
+    Preset("portrait-1080x1920-30", 1080, 1920, 30, 6000),
+    Preset("portrait-1080x1920-60", 1080, 1920, 60, 9000),
+]
 
 
-def recommend_portrait_preset(height: int, fps: int, max_kbps: Optional[int] = None) -> Preset:
-    """Pick the smallest portrait preset covering the requested height and fps.
+def recommend_portrait_preset(fps: int) -> Preset:
+    """Pick the portrait preset for a phone-only stream at ``fps``.
 
-    ``height`` is the long (vertical) edge, so 1280 selects 720x1280.
-    ``max_kbps`` is applied by :func:`check_ceiling`, not here.
+    30 fps or below selects 720x1280; anything faster selects
+    1080x1920 at 60 fps.
     """
-    if height <= 0 or fps <= 0:
-        raise ValueError("height and fps must be positive")
-    for name, width, h, f, kbps in _PORTRAIT_PRESET_TABLE:
-        if h >= height and f >= fps:
-            return Preset(name, width, h, f, kbps)
-    name, width, h, f, kbps = _PORTRAIT_PRESET_TABLE[-1]
-    return Preset(name, width, h, f, kbps)
+    if fps <= 0:
+        raise ValueError("fps must be positive")
+    if fps <= 30:
+        return PORTRAIT_PRESETS[0]
+    return PORTRAIT_PRESETS[2]
