@@ -104,15 +104,30 @@ def mask_secret(value: str, keep: int = 4) -> str:
     return "*" * (len(value) - keep) + value[-keep:]
 
 
+def mask_userinfo(netloc: str) -> str:
+    """Mask the password in ``user:password@host`` while keeping the host."""
+    if "@" not in netloc:
+        return netloc
+    creds, hostpart = netloc.rsplit("@", 1)
+    if ":" in creds:
+        user, password = creds.split(":", 1)
+        creds = user + ":" + mask_secret(password)
+    else:
+        creds = mask_secret(creds)
+    return creds + "@" + hostpart
+
+
 def mask_ingest(url: str) -> str:
     """Return a log-safe copy of an ingest URL with keys masked.
 
     RTMP(S): the path after the first segment (the stream key) is masked.
     SRT/SRTLA: values of ``streamid``, ``passphrase``, ``key`` and ``token``
-    query parameters are masked. Everything else is kept as written.
+    query parameters are masked. URL credentials (``user:password@``) are
+    masked for every scheme. Everything else is kept as written.
     """
     ingest = parse_ingest(url)
     parts = urlsplit(url.strip())
+    netloc = mask_userinfo(parts.netloc)
 
     if ingest.scheme in ("rtmp", "rtmps"):
         segments = ingest.target.split("/", 1)
@@ -121,7 +136,6 @@ def mask_ingest(url: str) -> str:
             masked = app + "/" + mask_secret(segments[1])
         else:
             masked = mask_secret(app)
-        netloc = parts.netloc
         return urlunsplit((parts.scheme, netloc, "/" + masked, "", ""))
 
     pairs = parse_qsl(parts.query, keep_blank_values=True)
@@ -129,4 +143,4 @@ def mask_ingest(url: str) -> str:
         (key, mask_secret(value) if key.lower() in SECRET_PARAMS else value)
         for key, value in pairs
     ]
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(masked_pairs), ""))
+    return urlunsplit((parts.scheme, netloc, parts.path, urlencode(masked_pairs), ""))

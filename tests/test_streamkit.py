@@ -62,6 +62,16 @@ class TestIngest(unittest.TestCase):
         self.assertTrue(masked.startswith("rtmp://live.example.com/live/"))
         self.assertTrue(masked.endswith("tkey"))
 
+    def test_mask_hides_url_credentials(self):
+        masked = mask_ingest("rtmp://alice:supersecretpw@live.example.com/live/key12345")
+        self.assertNotIn("supersecretpw", masked)
+        self.assertNotIn("key12345", masked)
+        self.assertTrue(masked.startswith("rtmp://alice:"))
+        self.assertIn("@live.example.com/live/", masked)
+        srt = mask_ingest("srt://bob:anothersecret@gw.example.com:6000?streamid=abc12345")
+        self.assertNotIn("anothersecret", srt)
+        self.assertNotIn("abc12345", srt)
+
     def test_mask_srt_hides_streamid_and_passphrase(self):
         masked = mask_ingest("srt://gw.example.com:6000?streamid=publish/live&passphrase=hunter2hunter2&latency=100")
         self.assertNotIn("publish", masked)
