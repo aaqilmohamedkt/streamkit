@@ -117,6 +117,15 @@ def mask_userinfo(netloc: str) -> str:
     return creds + "@" + hostpart
 
 
+def _masked_query(query: str) -> str:
+    pairs = parse_qsl(query, keep_blank_values=True)
+    masked_pairs = [
+        (key, mask_secret(value) if key.lower() in SECRET_PARAMS else value)
+        for key, value in pairs
+    ]
+    return urlencode(masked_pairs)
+
+
 def mask_ingest(url: str) -> str:
     """Return a log-safe copy of an ingest URL with keys masked.
 
@@ -136,7 +145,7 @@ def mask_ingest(url: str) -> str:
             masked = app + "/" + mask_secret(segments[1])
         else:
             masked = mask_secret(app)
-        return urlunsplit((parts.scheme, netloc, "/" + masked, "", ""))
+        return urlunsplit((parts.scheme, netloc, "/" + masked, _masked_query(parts.query), ""))
 
     pairs = parse_qsl(parts.query, keep_blank_values=True)
     masked_pairs = [
