@@ -11,7 +11,7 @@ from pathlib import Path
 
 from streamkit import obs
 from streamkit.ingest import Ingest, mask_ingest, mask_secret, parse_ingest
-from streamkit.presets import check_ceiling, recommend_preset
+from streamkit.presets import PORTRAIT_PRESETS, check_ceiling, recommend_portrait_preset, recommend_preset
 from streamkit.watchdog import StreamWatchdog
 
 
@@ -303,6 +303,28 @@ class TestDashboard(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
+
+
+class TestPortraitPresets(unittest.TestCase):
+    def test_presets_are_portrait(self):
+        for preset in PORTRAIT_PRESETS:
+            self.assertLess(preset.width, preset.height)
+
+    def test_recommend_30(self):
+        preset = recommend_portrait_preset(30)
+        self.assertEqual(preset.name, "1080p30-portrait")
+        self.assertEqual(preset.video_kbps, 4500)
+
+    def test_recommend_60(self):
+        preset = recommend_portrait_preset(60)
+        self.assertEqual(preset.name, "1080p60-portrait")
+        self.assertEqual(preset.video_kbps, 6500)
+
+    def test_cli_portrait(self):
+        res = TestCli().run_cli("presets", "1920", "30", "--portrait")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        data = json.loads(res.stdout)
+        self.assertEqual(data["name"], "1080p30-portrait")
 
 
 if __name__ == "__main__":

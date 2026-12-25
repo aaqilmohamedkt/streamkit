@@ -11,7 +11,7 @@ from typing import List, Optional, Tuple
 from . import __version__
 from .ingest import mask_ingest, parse_ingest
 from .obs import brb_scene_collection
-from .presets import check_ceiling, recommend_preset
+from .presets import check_ceiling, recommend_portrait_preset, recommend_preset
 from .watchdog import StreamWatchdog
 
 _OK_VALUES = {"ok", "1", "true"}
@@ -51,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_presets.add_argument("height", type=int)
     p_presets.add_argument("fps", type=int)
     p_presets.add_argument("--max-kbps", type=int, default=None)
+    p_presets.add_argument("--portrait", action="store_true", help="recommend a vertical (portrait) preset")
 
     p_brb = sub.add_parser("brb", help="generate a minimal OBS scene collection with a BRB scene")
     p_brb.add_argument("--text", default="Be right back")
@@ -79,7 +80,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         elif args.command == "mask":
             print(mask_ingest(args.url))
         elif args.command == "presets":
-            preset = recommend_preset(args.height, args.fps)
+            preset = (recommend_portrait_preset(args.fps) if args.portrait else recommend_preset(args.height, args.fps))
+            
             out = {
                 "name": preset.name,
                 "width": preset.width,
