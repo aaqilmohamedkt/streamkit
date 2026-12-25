@@ -256,19 +256,19 @@ class TestPortraitPresets(unittest.TestCase):
 
     def test_recommend_30(self):
         preset = recommend_portrait_preset(30)
-        self.assertEqual(preset.name, "portrait-720x1280-30")
-        self.assertEqual(preset.video_kbps, 4000)
+        self.assertEqual(preset.name, "1080p30-portrait")
+        self.assertEqual(preset.video_kbps, 4500)
 
     def test_recommend_60(self):
         preset = recommend_portrait_preset(60)
-        self.assertEqual(preset.name, "portrait-1080x1920-60")
-        self.assertEqual(preset.video_kbps, 9000)
+        self.assertEqual(preset.name, "1080p60-portrait")
+        self.assertEqual(preset.video_kbps, 6500)
 
     def test_cli_portrait(self):
         res = TestCli().run_cli("presets", "1920", "30", "--portrait")
         self.assertEqual(res.returncode, 0, res.stderr)
         data = json.loads(res.stdout)
-        self.assertEqual(data["name"], "portrait-720x1280-30")
+        self.assertEqual(data["name"], "1080p30-portrait")
 
 
 if __name__ == "__main__":
