@@ -1,0 +1,190 @@
+import base64
+import hashlib
+import json
+import subprocess
+import sys
+import unittest
+
+from streamkit import obs
+from streamkit.ingest import Ingest, mask_ingest, mask_secret, parse_ingest
+from streamkit.presets import check_ceiling, recommend_preset
+from streamkit.watchdog import StreamWatchdog
+
+
+class TestIngest(unittest.TestCase):
+    def test_rtmp_default_port(self):
+        got = parse_ingest("rtmp://live.example.com/app/secret-key")
+        self.assertEqual(got, Ingest("rtmp", "live.example.com", 1935, "app/secret-key"))
+
+    def test_rtmps_explicit_port_and_query_dropped(self):
+        got = parse_ingest("RTMPS://live.example.com:443/live/key?token=abc")
+        self.assertEqual(got.scheme, "rtmps")
+        self.assertEqual(got.port, 443)
+        self.assertEqual(got.target, "live/key")
+
+    def test_srt_params(self):
+        got = parse_ingest("srt://gw.example.com:6000?streamid=publish/live&latency=150&mode=listener")
+        self.assertEqual(got.scheme, "srt")
+        self.assertEqual(got.port, 6000)
+        self.assertEqual(got.target, "publish/live")
+        self.assertEqual(got.mode, "listener")
+        self.assertEqual(got.latency_ms, 150)
+
+    def test_srtla_defaults(self):
+        got = parse_ingest("srtla://gw.example.com")
+        self.assertEqual((got.scheme, got.port, got.mode, got.target), ("srtla", 5000, "caller", ""))
+
+    def test_rejects_bad_urls(self):
+        bad = [
+            "",
+            "http://example.com/live",
+            "rtmp://",
+            "rtmp://host",
+            "rtmp://host:70000/live/key",
+            "rtmp://host:abc/live/key",
+            "srt://host?mode=invalid",
+            "srt://host?latency=12.5",
+        ]
+        for url in bad:
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    parse_ingest(url)
+
+    def test_mask_secret(self):
+        self.assertEqual(mask_secret(""), "")
+        self.assertEqual(mask_secret("abcd"), "****")
+        self.assertEqual(mask_secret("abcdefgh"), "****efgh")
+
+    def test_mask_rtmp_hides_stream_key(self):
+        masked = mask_ingest("rtmp://live.example.com/live/supersecretkey")
+        self.assertEqual(masked, "rtmp://live.example.com/live/**********tkey")
+        self.assertNotIn("supersecret", masked)
+        self.assertTrue(masked.startswith("rtmp://live.example.com/live/"))
+        self.assertTrue(masked.endswith("tkey"))
+
+    def test_mask_srt_hides_streamid_and_passphrase(self):
+        masked = mask_ingest("srt://gw.example.com:6000?streamid=publish/live&passphrase=hunter2hunter2&latency=100")
+        self.assertNotIn("publish", masked)
+        self.assertNotIn("hunter2", masked)
+        self.assertIn("latency=100", masked)
+
+
+class TestPresets(unittest.TestCase):
+    def test_recommend(self):
+        self.assertEqual(recommend_preset(720, 30).name, "720p30")
+        self.assertEqual(recommend_preset(1080, 30).name, "1080p30")
+        self.assertEqual(recommend_preset(1080, 60).name, "1080p60")
+        self.assertEqual(recommend_preset(1500, 60).name, "2160p60")
+        self.assertEqual(recommend_preset(480, 24).total_kbps, 3660)
+
+    def test_recommend_rejects_non_positive(self):
+        with self.assertRaises(ValueError):
+            recommend_preset(0, 30)
+
+    def test_ceiling(self):
+        self.assertEqual(check_ceiling(7160, None), [])
+        self.assertEqual(check_ceiling(7160, 8000), [])
+        warnings = check_ceiling(7160, 7500)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("headroom", warnings[0])
+        self.assertIn("exceeds", check_ceiling(7160, 6000)[0])
+
+
+class TestObs(unittest.TestCase):
+    def test_ws_url(self):
+        self.assertEqual(obs.ws_url("127.0.0.1"), "ws://127.0.0.1:4455")
+        self.assertEqual(obs.ws_url("obs.local", 443, tls=True), "wss://obs.local:443")
+        with self.assertRaises(ValueError):
+            obs.ws_url("", 4455)
+
+    def test_auth_string_matches_spec_algorithm(self):
+        inner = base64.b64encode(hashlib.sha256(b"passwordsalt").digest()).decode()
+        expected = base64.b64encode(hashlib.sha256((inner + "challenge").encode()).digest()).decode()
+        self.assertEqual(obs.auth_string("password", "salt", "challenge"), expected)
+
+    def test_identify_without_auth(self):
+        msg = obs.identify_payload({"obsWebSocketVersion": "5.0.0", "rpcVersion": 1}, event_subscriptions=4)
+        self.assertEqual(msg, {"op": 1, "d": {"rpcVersion": 1, "eventSubscriptions": 4}})
+
+    def test_identify_with_auth_required(self):
+        hello = {"rpcVersion": 1, "authentication": {"salt": "s", "challenge": "c"}}
+        with self.assertRaises(ValueError):
+            obs.identify_payload(hello)
+        msg = obs.identify_payload(hello, password="pw")
+        self.assertEqual(msg["d"]["authentication"], obs.auth_string("pw", "s", "c"))
+
+    def test_identify_rejects_unexpected_password(self):
+        with self.assertRaises(ValueError):
+            obs.identify_payload({"rpcVersion": 1}, password="pw")
+
+    def test_brb_collection(self):
+        col = obs.brb_scene_collection(text="BRB", image_path="C:/overlay.png")
+        names = [s["name"] for s in col["sources"]]
+        self.assertEqual(names, ["Live", "BRB", "BRB Text", "BRB Image"])
+        brb = col["sources"][1]
+        self.assertEqual([i["sourceName"] for i in brb["items"]], ["BRB Text", "BRB Image"])
+        self.assertEqual(col["current_scene"], "Live")
+
+    def test_brb_requires_content(self):
+        with self.assertRaises(ValueError):
+            obs.brb_scene_collection(text="  ")
+
+
+class TestWatchdog(unittest.TestCase):
+    def test_shows_brb_after_drop_delay_and_recovers(self):
+        w = StreamWatchdog(drop_after_s=5, recover_after_s=3)
+        self.assertIsNone(w.update(0, True))
+        self.assertIsNone(w.update(3, False))
+        self.assertIsNone(w.update(7.9, False))
+        self.assertEqual(w.update(8, False), "show_brb")
+        self.assertEqual(w.state, "brb")
+        self.assertIsNone(w.update(9, True))
+        self.assertIsNone(w.update(11.9, True))
+        self.assertEqual(w.update(12, True), "hide_brb")
+        self.assertEqual(w.state, "live")
+
+    def test_short_drop_does_not_trigger(self):
+        w = StreamWatchdog(drop_after_s=5)
+        w.update(0, False)
+        self.assertIsNone(w.update(4, True))
+        self.assertIsNone(w.update(10, True))
+        self.assertEqual(w.state, "live")
+
+    def test_timestamps_must_increase_and_delays_positive(self):
+        w = StreamWatchdog()
+        w.update(5, True)
+        with self.assertRaises(ValueError):
+            w.update(4, True)
+        with self.assertRaises(ValueError):
+            StreamWatchdog(drop_after_s=0)
+
+
+class TestCli(unittest.TestCase):
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, "-m", "streamkit", *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_parse_and_mask(self):
+        res = self.run_cli("parse", "srt://gw.example.com?streamid=abc&latency=80")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)["latency_ms"], 80)
+        res = self.run_cli("mask", "rtmp://live.example.com/live/topsecretkey")
+        self.assertEqual(res.returncode, 0)
+        self.assertNotIn("topsecret", res.stdout)
+
+    def test_presets_and_errors(self):
+        res = self.run_cli("presets", "1080", "60", "--max-kbps", "7000")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)["name"], "1080p60")
+        self.assertEqual(len(json.loads(res.stdout)["warnings"]), 1)
+        res = self.run_cli("parse", "not a url")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("error:", res.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

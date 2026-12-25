@@ -1,0 +1,132 @@
+"""Parse, validate and mask streaming ingest URLs (RTMP, RTMPS, SRT, SRTLA).
+
+The parser is deliberately offline: it never opens a socket. It only checks
+the shape of an ingest URL so that configuration files, OBS settings and
+scripts can be validated and logged without leaking stream keys.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+DEFAULT_PORTS = {"rtmp": 1935, "rtmps": 443, "srt": 6000, "srtla": 5000}
+SRT_MODES = ("caller", "listener", "rendezvous")
+SECRET_PARAMS = ("streamid", "passphrase", "key", "token")
+
+
+@dataclass(frozen=True)
+class Ingest:
+    """A validated ingest endpoint.
+
+    For RTMP(S), ``target`` is ``app/stream_key``. For SRT/SRTLA it is the
+    ``streamid`` value, or an empty string when none is set.
+    """
+
+    scheme: str
+    host: str
+    port: int
+    target: str
+    mode: Optional[str] = None
+    latency_ms: Optional[int] = None
+
+    def to_dict(self) -> dict:
+        return {
+            "scheme": self.scheme,
+            "host": self.host,
+            "port": self.port,
+            "target": self.target,
+            "mode": self.mode,
+            "latency_ms": self.latency_ms,
+        }
+
+
+def _parse_port(raw_port: str, scheme: str) -> int:
+    if raw_port == "":
+        return DEFAULT_PORTS[scheme]
+    if not raw_port.isdigit():
+        raise ValueError(f"port must be a number, got {raw_port!r}")
+    port = int(raw_port)
+    if not 1 <= port <= 65535:
+        raise ValueError(f"port out of range: {port}")
+    return port
+
+
+def parse_ingest(url: str) -> Ingest:
+    """Parse an RTMP, RTMPS, SRT or SRTLA ingest URL.
+
+    Raises ValueError for unknown schemes, missing hosts, bad ports, invalid
+    SRT modes/latency values or RTMP URLs without an app/stream path.
+    """
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("ingest URL is empty")
+    parts = urlsplit(url.strip())
+    scheme = parts.scheme.lower()
+    if scheme not in DEFAULT_PORTS:
+        raise ValueError(f"unsupported ingest scheme: {parts.scheme or '(none)'}")
+    host = parts.hostname
+    if not host:
+        raise ValueError("ingest URL has no host")
+    port = _parse_port(parts.port and str(parts.port) or "", scheme)
+
+    if scheme in ("rtmp", "rtmps"):
+        target = parts.path.lstrip("/")
+        if not target:
+            raise ValueError("rtmp ingest URL needs an app/stream-key path")
+        return Ingest(scheme=scheme, host=host, port=port, target=target)
+
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    mode = params.get("mode", "caller").lower()
+    if mode not in SRT_MODES:
+        raise ValueError(f"invalid SRT mode: {mode!r}")
+    latency_ms: Optional[int] = None
+    if "latency" in params and params["latency"] != "":
+        if not params["latency"].isdigit():
+            raise ValueError(f"latency must be a whole number of ms, got {params['latency']!r}")
+        latency_ms = int(params["latency"])
+    return Ingest(
+        scheme=scheme,
+        host=host,
+        port=port,
+        target=params.get("streamid", ""),
+        mode=mode,
+        latency_ms=latency_ms,
+    )
+
+
+def mask_secret(value: str, keep: int = 4) -> str:
+    """Hide most of a secret, keeping only the last ``keep`` characters."""
+    if value == "":
+        return ""
+    if len(value) <= keep:
+        return "*" * len(value)
+    return "*" * (len(value) - keep) + value[-keep:]
+
+
+def mask_ingest(url: str) -> str:
+    """Return a log-safe copy of an ingest URL with keys masked.
+
+    RTMP(S): the path after the first segment (the stream key) is masked.
+    SRT/SRTLA: values of ``streamid``, ``passphrase``, ``key`` and ``token``
+    query parameters are masked. Everything else is kept as written.
+    """
+    ingest = parse_ingest(url)
+    parts = urlsplit(url.strip())
+
+    if ingest.scheme in ("rtmp", "rtmps"):
+        segments = ingest.target.split("/", 1)
+        app = segments[0]
+        if len(segments) == 2:
+            masked = app + "/" + mask_secret(segments[1])
+        else:
+            masked = mask_secret(app)
+        netloc = parts.netloc
+        return urlunsplit((parts.scheme, netloc, "/" + masked, "", ""))
+
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    masked_pairs = [
+        (key, mask_secret(value) if key.lower() in SECRET_PARAMS else value)
+        for key, value in pairs
+    ]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(masked_pairs), ""))
