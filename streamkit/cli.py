@@ -33,11 +33,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_brb.add_argument("--text", default="Be right back")
     p_brb.add_argument("--image", default=None, help="path to an image shown in the BRB scene")
     p_brb.add_argument("--out", default=None, help="write JSON to this file instead of stdout")
+
+    p_dash = sub.add_parser("dashboard", help="serve the local web dashboard")
+    p_dash.add_argument("--host", default="127.0.0.1")
+    p_dash.add_argument("--port", type=int, default=8765)
     return parser
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "dashboard":
+        from .server import main as serve_dashboard
+
+        return serve_dashboard(["--host", args.host, "--port", str(args.port)])
     try:
         if args.command == "parse":
             print(json.dumps(parse_ingest(args.url).to_dict(), indent=2))

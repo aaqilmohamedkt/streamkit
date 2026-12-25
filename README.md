@@ -6,6 +6,7 @@ Offline helpers for IRL streaming and OBS workflows, written in pure Python (std
 
 ## Features
 
+- **Web dashboard** (`streamkit dashboard`): a dark control panel with Stream start/stop, three Ingest rows (Mute/Unmute/Fix), Scene buttons, Ingest Preview, a 60-second bitrate chart, a Stream Keys page with Show/Copy, and status pills. Responsive for desktop and phone. State is stored in the browser (`localStorage`); no account or cloud connection is needed.
 - **Ingest URL parsing** for `rtmp://`, `rtmps://`, `srt://` and `srtla://` with default ports (1935, 443, 6000, 5000), SRT `mode`/`latency`/`streamid` support and clear `ValueError` messages.
 - **Log-safe masking** of stream keys, SRT `streamid` and `passphrase` values, so you can paste URLs into logs, issues or chat without leaking secrets.
 - **Bitrate presets** from 720p30 to 2160p60 with audio included and ingest-ceiling warnings that keep 10% headroom.
@@ -24,6 +25,7 @@ No runtime dependencies.
 ## CLI examples
 
 ```bash
+streamkit dashboard --port 8765
 streamkit parse "srt://gw.example.com:6000?streamid=publish/live&latency=150"
 streamkit mask "rtmp://live.example.com/live/supersecretkey"
 streamkit presets 1080 60 --max-kbps 7500
@@ -59,6 +61,8 @@ python -m unittest discover -s tests -v
 
 ## Scope and honest limits
 
+- The dashboard is a local control panel: buttons change local state in your browser. It does not control OBS or start a real encoder yet. The bitrate chart plots a local estimate of the configured ingests, not measured network traffic. The "OBS not connected" pill is always shown until an obs-websocket client is wired in.
+- Stream keys are stored only in your browser's `localStorage` and are never sent to the server.
 - Parsing and masking are offline; no connection is opened.
 - The BRB scene collection is a minimal skeleton. Import it in OBS via **Scene Collection -> Import** and check it in your OBS version.
 - The watchdog is a pure state machine. Feeding it real heartbeats (for example from obs-websocket events or an ingest probe) is left to the caller.

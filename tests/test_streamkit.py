@@ -3,7 +3,10 @@ import hashlib
 import json
 import subprocess
 import sys
+import threading
 import unittest
+import urllib.request
+from pathlib import Path
 
 from streamkit import obs
 from streamkit.ingest import Ingest, mask_ingest, mask_secret, parse_ingest
@@ -194,6 +197,42 @@ class TestCli(unittest.TestCase):
         res = self.run_cli("parse", "not a url")
         self.assertEqual(res.returncode, 2)
         self.assertIn("error:", res.stderr)
+
+
+class TestDashboard(unittest.TestCase):
+    def test_web_assets_exist(self):
+        web = Path(obs.__file__).resolve().parent / "web"
+        for name in ("index.html", "styles.css", "app.js"):
+            self.assertTrue((web / name).is_file(), name)
+        html = (web / "index.html").read_text(encoding="utf-8")
+        for marker in ("card-stream", "card-ingests", "card-scene", "card-preview", "card-bitrate", "page-keys"):
+            self.assertIn(marker, html)
+        self.assertNotIn("irltoolkit", html.lower())
+
+    def test_server_serves_dashboard_and_shutdown(self):
+        from streamkit.server import WEB_DIR, create_server
+
+        self.assertTrue(WEB_DIR.is_dir())
+        server = create_server("127.0.0.1", 0)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as res:
+                self.assertEqual(res.status, 200)
+                body = res.read().decode("utf-8")
+            self.assertIn("streamkit", body)
+            self.assertIn("Dashboard", body)
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/app.js") as res:
+                self.assertEqual(res.status, 200)
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/api/shutdown", data=b"", method="POST")
+            with urllib.request.urlopen(req) as res:
+                self.assertEqual(res.status, 200)
+                self.assertEqual(json.loads(res.read()), {"ok": True})
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>streamkit – IRL control panel</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 7.5h9.5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Zm11.5 4.2 5.5-3.2v7l-5.5-3.2Z"/></symbol>
+  <symbol id="i-cam-off" viewBox="0 0 24 24"><path d="M3 7.5h9.5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Zm11.5 4.2 5.5-3.2v7l-5.5-3.2Z"/><path d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2.5a3.2 3.2 0 0 0-3.2 3.2v5.2a3.2 3.2 0 0 0 6.4 0V5.7A3.2 3.2 0 0 0 12 2.5ZM4.8 10.9H7a5 5 0 0 0 10 0h2.2a7.2 7.2 0 0 1-6 7v2.1h3v2H7.8v-2h3v-2.1a7.2 7.2 0 0 1-6-7Z"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M12 2.5a3.2 3.2 0 0 0-3.2 3.2v5.2a3.2 3.2 0 0 0 6.4 0V5.7A3.2 3.2 0 0 0 12 2.5ZM4.8 10.9H7a5 5 0 0 0 10 0h2.2a7.2 7.2 0 0 1-6 7v2.1h3v2H7.8v-2h3v-2.1a7.2 7.2 0 0 1-6-7Z"/><path d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M11 2h2v3h-2z"/><rect x="4" y="6" width="16" height="14" rx="3"/><circle cx="9" cy="13" r="1.6" fill="#0b4fae"/><circle cx="15" cy="13" r="1.6" fill="#0b4fae"/><rect x="8.5" y="16.4" width="7" height="1.5" rx=".7" fill="#0b4fae"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 14h16l-5-7-3.5 4.5L9 12l-5 6Z"/><circle cx="7.6" cy="8.6" r="1.6" fill="#0b4fae"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="topbar">
+  <button class="brand" data-page="dashboard" title="streamkit dashboard">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="5" fill="#1c2126" stroke="#3a434d"/><path d="M8 10.5 13 16l-5 5.5V10.5Zm8 0L21 16l-5 5.5V10.5Z" fill="#27c24c"/></svg></span>
+    <span class="brand-name">streamkit</span>
+  </button>
+  <button class="hamburger" id="hamburger" aria-label="Toggle menu" aria-expanded="false">☰</button>
+  <nav class="nav" id="nav">
+    <button class="nav-link active" data-page="dashboard">Dashboard</button>
+    <button class="nav-link" data-page="keys">Stream Keys</button>
+    <label class="nav-target">Target
+      <select id="target-select" aria-label="Stream target">
+        <option>Twitch</option>
+        <option>YouTube</option>
+        <option>Custom RTMP/SRT</option>
+      </select>
+    </label>
+    <span class="top-streaming" id="top-streaming">Not streaming</span>
+    <button class="shutdown" id="shutdown-btn">&#9211; Shutdown server</button>
+  </nav>
+</header>
+
+<main>
+  <section class="page" id="page-dashboard">
+    <div class="grid grid-3">
+      <section class="card" id="card-stream">
+        <header class="card-head">
+          <h2>Stream</h2>
+          <span class="badge badge-red" id="stream-badge">Offline</span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </header>
+        <div class="card-body stack">
+          <button class="btn btn-green" id="btn-start"><svg class="icon" aria-hidden="true"><use href="#i-cam"/></svg> Start</button>
+          <button class="btn btn-red" id="btn-stop"><svg class="icon" aria-hidden="true"><use href="#i-cam-off"/></svg> Stop</button>
+        </div>
+      </section>
+
+      <section class="card" id="card-ingests">
+        <header class="card-head">
+          <h2>Ingests</h2>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </header>
+        <div class="card-body" id="ingest-list"></div>
+      </section>
+
+      <section class="card" id="card-scene">
+        <header class="card-head">
+          <h2>Scene</h2>
+          <span class="badge badge-green" id="scene-badge">Ingest</span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </header>
+        <div class="card-body stack" id="scene-list"></div>
+      </section>
+    </div>
+
+    <div class="grid grid-2">
+      <section class="card" id="card-preview">
+        <header class="card-head">
+          <h2>Ingest Preview</h2>
+          <span class="muted">real-time</span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </header>
+        <div class="card-body">
+          <div class="preview" id="preview"></div>
+        </div>
+      </section>
+
+      <section class="card" id="card-bitrate">
+        <header class="card-head">
+          <h2>Ingest Bitrate</h2>
+          <span class="muted">past 60 sec &middot; local estimate</span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </header>
+        <div class="card-body">
+          <canvas id="bitrate-chart" height="220" aria-label="Ingest bitrate chart, last 60 seconds"></canvas>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="page" id="page-keys" hidden>
+    <section class="card keys-card">
+      <header class="card-head">
+        <h2>My Stream Keys</h2>
+        <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </header>
+      <div class="card-body" id="keys-list"></div>
+    </section>
+  </section>
+</main>
+
+<footer class="statusbar">
+  <span class="pill pill-red" id="pill-stream">Stream Offline</span>
+  <span class="pill pill-red" id="pill-main">Main Ingest Offline</span>
+  <span class="pill pill-gray" id="pill-obs">OBS not connected</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
