@@ -17,6 +17,11 @@ class DashboardHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
         if self.path.split("?", 1)[0] == "/api/shutdown":
+            # Require a custom header so another website cannot stop the server
+            # with a cross-origin form or fetch (which cannot add this header).
+            if self.headers.get("X-Streamkit-Action") != "shutdown":
+                self.send_error(403, "Missing X-Streamkit-Action header")
+                return
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")

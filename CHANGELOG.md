@@ -2,6 +2,18 @@
 
 All notable changes to streamkit are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `SECURITY.md` with private vulnerability reporting, a Dependabot config for GitHub Actions and pip, and project URLs and classifiers in `pyproject.toml`.
+
+### Fixed
+
+- Built packages (wheel) now include `streamkit/web/*`, so `streamkit dashboard` works after a normal `pip install .`.
+- `POST /api/shutdown` requires the `X-Streamkit-Action: shutdown` header, so another website cannot stop the local server with a cross-origin request.
+- README: corrected the `StreamWatchdog` example (one `update` call cannot return `show_brb`), added install-from-clone steps and direct links to good first issues.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

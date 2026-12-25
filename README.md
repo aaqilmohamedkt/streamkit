@@ -21,11 +21,15 @@ Offline helpers and a local web dashboard for IRL streaming and OBS workflows, w
 
 ## Install
 
+Install from a clone of the repository (it is not published on PyPI):
+
 ```bash
-python -m pip install -e .
+git clone https://github.com/saftman/streamkit.git
+cd streamkit
+python -m pip install .
 ```
 
-No runtime dependencies.
+While you work on the code, use `python -m pip install -e .` instead so changes apply without reinstalling. No runtime dependencies.
 
 ## CLI examples
 
@@ -55,7 +59,8 @@ hello = {"rpcVersion": 1, "authentication": {"salt": "...", "challenge": "..."}}
 print(identify_payload(hello, password="..."))
 
 dog = StreamWatchdog(drop_after_s=5, recover_after_s=3)
-action = dog.update(now=10.0, ok=False)  # "show_brb" after 5 s of failures
+dog.update(now=10.0, ok=False)
+action = dog.update(now=15.0, ok=False)  # "show_brb" after 5 s of failures
 ```
 
 ## Tests
@@ -84,11 +89,13 @@ python -m unittest discover -s tests -v
 
 Contributions are very welcome, also from first-time contributors!
 
+**Start here:** [open good first issues](https://github.com/saftman/streamkit/labels/good%20first%20issue) &middot; [help wanted](https://github.com/saftman/streamkit/labels/help%20wanted)
+
 - Issues labelled **`good first issue`** are small, self-contained and have clear acceptance criteria.
 - Issues labelled **`help wanted`** are bigger features with maintainer feedback.
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project layout and the few style rules.
 - Comment on an issue before you start so nobody duplicates work. Open a pull request against `main` and link the issue with `Fixes #123`.
-- Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 No third-party runtime dependencies, no build step, no cloud account: a good place for a first open-source pull request.
 

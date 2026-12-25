@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -225,7 +226,20 @@ class TestDashboard(unittest.TestCase):
             self.assertIn("Dashboard", body)
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/app.js") as res:
                 self.assertEqual(res.status, 200)
-            req = urllib.request.Request(f"http://127.0.0.1:{port}/api/shutdown", data=b"", method="POST")
+            # Without the custom header the shutdown endpoint refuses the request.
+            without_header = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/shutdown", data=b"", method="POST"
+            )
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(without_header)
+            self.assertEqual(caught.exception.code, 403)
+            caught.exception.close()
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/shutdown",
+                data=b"",
+                method="POST",
+                headers={"X-Streamkit-Action": "shutdown"},
+            )
             with urllib.request.urlopen(req) as res:
                 self.assertEqual(res.status, 200)
                 self.assertEqual(json.loads(res.read()), {"ok": True})

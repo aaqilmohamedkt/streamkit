@@ -5,15 +5,40 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "streamkit"
 version = "0.1.0"
-description = "Offline helpers for IRL streaming: ingest URL parsing, bitrate presets, OBS scene collections and stream-drop watchdogs"
+description = "Offline helpers and a local web dashboard for IRL streaming and OBS: RTMP/SRT/SRTLA ingest parsing, secret masking, bitrate presets, BRB scene collections and a stream-drop watchdog"
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [{name = "saftman"}]
-keywords = ["obs", "obs-websocket", "streaming", "irl", "rtmp", "srt", "srtla", "twitch", "overlay", "brb", "streaming-tools"]
+keywords = ["obs", "obs-websocket", "streaming", "irl", "irl-streaming", "rtmp", "srt", "srtla", "twitch", "overlay", "brb", "dashboard", "streaming-tools"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/saftman/streamkit"
+Repository = "https://github.com/saftman/streamkit"
+Issues = "https://github.com/saftman/streamkit/issues"
+Changelog = "https://github.com/saftman/streamkit/blob/main/CHANGELOG.md"
+Security = "https://github.com/saftman/streamkit/security/policy"
 
 [project.scripts]
 streamkit = "streamkit.cli:main"
 
 [tool.setuptools]
 packages = ["streamkit"]
+
+[tool.setuptools.package-data]
+streamkit = ["web/*.html", "web/*.css", "web/*.js"]

@@ -511,7 +511,7 @@
     if (!window.confirm("Stop the local streamkit dashboard server?")) return;
     button.disabled = true;
     try {
-      await fetch("/api/shutdown", { method: "POST" });
+      await fetch("/api/shutdown", { method: "POST", headers: { "X-Streamkit-Action": "shutdown" } });
       document.body.innerHTML =
         '<div style="margin:auto;padding:40px;text-align:center;color:#e8edf2;font-family:system-ui,sans-serif">' +
         "<h1>streamkit server stopped</h1><p>You can close this tab.</p></div>";

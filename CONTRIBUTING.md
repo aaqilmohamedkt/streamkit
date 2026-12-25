@@ -4,8 +4,8 @@ Thanks for helping! Contributions of every size are welcome: bug fixes, tests, d
 
 ## Good places to start
 
-- Issues labelled **`good first issue`** are small, self-contained and have clear acceptance criteria.
-- Issues labelled **`help wanted`** are bigger features where maintainer feedback is available.
+- [Open `good first issue`s](https://github.com/saftman/streamkit/labels/good%20first%20issue) are small, self-contained and have clear acceptance criteria.
+- [Open `help wanted` issues](https://github.com/saftman/streamkit/labels/help%20wanted) are bigger features where maintainer feedback is available.
 - Issues labelled **`documentation`** need no Python knowledge.
 
 Comment on an issue before you start so nobody does the same work twice. If an issue is unclear, ask in the issue.
@@ -53,6 +53,13 @@ python -m unittest discover -s tests -v
 node --check streamkit/web/app.js   # only if you changed JavaScript
 ```
 
+If you change packaging or add files to `streamkit/web/`, check that a built wheel still contains them:
+
+```bash
+python -m pip wheel --no-deps -w dist .
+python -m zipfile -l dist/streamkit-*.whl | grep streamkit/web/
+```
+
 5. Commit with a clear message, for example `fix: mask URL credentials in mask_ingest` or `feat: add vertical bitrate presets`.
 6. Open a pull request against `main`, link the issue (`Fixes #12`) and describe what you changed and how you tested it.
 
@@ -61,7 +68,7 @@ node --check streamkit/web/app.js   # only if you changed JavaScript
 - Python: PEP 8, type hints where they help, `from __future__ import annotations`, no runtime dependencies.
 - Keep error messages useful: raise `ValueError` with the bad value for invalid input.
 - Dashboard: plain HTML/CSS/JS, no frameworks, no CDN links, works offline. Escape user text before inserting it into `innerHTML`.
-- Do not include secrets or real stream keys in tests, screenshots or issues.
+- Do not include secrets or real stream keys in tests, screenshots or issues. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## Reviews and labels
 
