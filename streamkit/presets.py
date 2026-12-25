@@ -71,20 +71,15 @@ def check_ceiling(total_kbps: int, max_kbps: Optional[int], headroom_percent: in
 
 
 PORTRAIT_PRESETS = [
-    Preset("portrait-720x1280-30", 720, 1280, 30, 4000),
-    Preset("portrait-1080x1920-30", 1080, 1920, 30, 6000),
-    Preset("portrait-1080x1920-60", 1080, 1920, 60, 9000),
+    Preset("1080p30-portrait", 1080, 1920, 30, 4500),
+    Preset("1080p60-portrait", 1080, 1920, 60, 6500),
 ]
 
 
 def recommend_portrait_preset(fps: int) -> Preset:
-    """Pick the portrait preset for a phone-only stream at ``fps``.
-
-    30 fps or below selects 720x1280; anything faster selects
-    1080x1920 at 60 fps.
-    """
+    """Pick the portrait preset for a phone-only stream at ``fps``."""
     if fps <= 0:
         raise ValueError("fps must be positive")
     if fps <= 30:
         return PORTRAIT_PRESETS[0]
-    return PORTRAIT_PRESETS[2]
+    return PORTRAIT_PRESETS[1]
