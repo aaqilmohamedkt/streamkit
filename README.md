@@ -1,6 +1,11 @@
 # streamkit
 
-Offline helpers for IRL streaming and OBS workflows, written in pure Python (stdlib only, Python 3.9+).
+[![CI](https://github.com/saftman/streamkit/actions/workflows/ci.yml/badge.svg)](https://github.com/saftman/streamkit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
+[![Good first issues](https://img.shields.io/badge/contributions-good%20first%20issues-7057ff.svg)](https://github.com/saftman/streamkit/labels/good%20first%20issue)
+
+Offline helpers and a local web dashboard for IRL streaming and OBS workflows, written in pure Python (stdlib only, Python 3.9+).
 
 `streamkit` is an open-source toolkit for people who stream from a phone or backpack rig through RTMP, SRT or SRTLA ingest and switch scenes in OBS. It does not connect to any cloud service: every function is local, deterministic and easy to test.
 
@@ -67,8 +72,24 @@ python -m unittest discover -s tests -v
 - The BRB scene collection is a minimal skeleton. Import it in OBS via **Scene Collection -> Import** and check it in your OBS version.
 - The watchdog is a pure state machine. Feeding it real heartbeats (for example from obs-websocket events or an ingest probe) is left to the caller.
 
+## Roadmap
+
+- Connect the dashboard to OBS through obs-websocket 5 (start/stop stream, switch scenes, show real stream health).
+- Feed the bitrate chart with measured ingest data instead of the local estimate.
+- Vertical (portrait) bitrate presets for phone-only IRL streams.
+- Overlay templates (BRB, offline, low-bitrate) with a generator command.
+- More ingest helpers: ffmpeg/MediaMTX command builders, SRT passphrase handling, multi-ingest failover.
+
 ## Contributing
 
-Issues labelled `good first issue` are small, self-contained and have clear acceptance criteria. Feel free to open an issue for new ingest formats (HLS, WHIP), OBS hotkeys, or overlay templates. Pull requests are welcome.
+Contributions are very welcome, also from first-time contributors!
 
-Keywords: obs, obs-websocket, streaming, irl, rtmp, srt, srtla, twitch, overlay, brb, scene switch, bitrate, streaming tools, python, good first issue.
+- Issues labelled **`good first issue`** are small, self-contained and have clear acceptance criteria.
+- Issues labelled **`help wanted`** are bigger features with maintainer feedback.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project layout and the few style rules.
+- Comment on an issue before you start so nobody duplicates work. Open a pull request against `main` and link the issue with `Fixes #123`.
+- Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+No third-party runtime dependencies, no build step, no cloud account: a good place for a first open-source pull request.
+
+Keywords: obs, obs-websocket, streaming, irl, irl-streaming, rtmp, srt, srtla, twitch, overlay, brb, scene switch, bitrate, streaming tools, self-hosted, dashboard, python, good first issue, help wanted.
