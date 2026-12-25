@@ -170,13 +170,20 @@ class TestWatchdog(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.update(4, True)
         with self.assertRaises(ValueError):
-            StreamWatchdog(drop_after_s=0)
+            w.update(float("nan"), True)
+        for bad in (0, -1, float("nan"), float("inf")):
+            with self.subTest(delay=bad):
+                with self.assertRaises(ValueError):
+                    StreamWatchdog(drop_after_s=bad)
+                with self.assertRaises(ValueError):
+                    StreamWatchdog(recover_after_s=bad)
 
 
 class TestCli(unittest.TestCase):
-    def run_cli(self, *args):
+    def run_cli(self, *args, stdin=None):
         return subprocess.run(
             [sys.executable, "-m", "streamkit", *args],
+            input=stdin,
             capture_output=True,
             text=True,
             check=False,
@@ -199,6 +206,42 @@ class TestCli(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
         self.assertIn("error:", res.stderr)
 
+    def test_watchdog_drop_and_recover(self):
+        res = self.run_cli("watchdog", "--drop-after", "5", stdin="0 ok\n6 fail\n11 fail\n")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, "show_brb\n")
+
+        log = "\n0 true\n\n2 0\n5 false\n7 0\n9 1\n10 ok\n12 TRUE\n"
+        res = self.run_cli("watchdog", "--drop-after", "5", "--recover-after", "3", stdin=log)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, "show_brb\nhide_brb\n")
+
+    def test_watchdog_no_action_exits_quietly(self):
+        res = self.run_cli("watchdog", stdin="0 ok\n2 fail\n4 ok\n\n")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, "")
+
+    def test_watchdog_malformed_input_and_bad_flags(self):
+        bad_inputs = [
+            "only_one_field\n",
+            "0 ok extra\n",
+            "notanumber ok\n",
+            "nan ok\n",
+            "10 maybe\n",
+            "10 ok\n5 ok\n",
+        ]
+        for text in bad_inputs:
+            with self.subTest(stdin=text):
+                res = self.run_cli("watchdog", stdin=text)
+                self.assertEqual(res.returncode, 2)
+                self.assertIn("error:", res.stderr)
+        for flag in ("--drop-after", "--recover-after"):
+            for value in ("0", "-1", "nan", "inf"):
+                with self.subTest(flag=flag, value=value):
+                    res = self.run_cli("watchdog", flag, value, stdin="0 ok\n")
+                    self.assertEqual(res.returncode, 2)
+                    self.assertIn("error:", res.stderr)
+
 
 class TestDashboard(unittest.TestCase):
     def test_web_assets_exist(self):
@@ -206,9 +249,22 @@ class TestDashboard(unittest.TestCase):
         for name in ("index.html", "styles.css", "app.js"):
             self.assertTrue((web / name).is_file(), name)
         html = (web / "index.html").read_text(encoding="utf-8")
-        for marker in ("card-stream", "card-ingests", "card-scene", "card-preview", "card-bitrate", "page-keys"):
+        for marker in (
+            "card-stream",
+            "card-ingests",
+            "card-scene",
+            "card-preview",
+            "card-bitrate",
+            "page-keys",
+            "shortcuts-btn",
+            "shortcuts-dialog",
+            "shortcuts-close",
+        ):
             self.assertIn(marker, html)
         self.assertNotIn("irltoolkit", html.lower())
+        js = (web / "app.js").read_text(encoding="utf-8")
+        for token in ("handleShortcutKeydown", "isEditableTarget", "shortcuts-dialog", 'key === "?"'):
+            self.assertIn(token, js)
 
     def test_server_serves_dashboard_and_shutdown(self):
         from streamkit.server import WEB_DIR, create_server

@@ -7,9 +7,12 @@ All notable changes to streamkit are listed here. The format follows [Keep a Cha
 ### Added
 
 - `SECURITY.md` with private vulnerability reporting, a Dependabot config for GitHub Actions and pip, and project URLs and classifiers in `pyproject.toml`.
+- `.github/CODEOWNERS` and an `Auto request review` workflow that requests a review from `saftman` when a pull request from another person opens or reopens.
+- Branch protection on `main`: required CI checks must pass, and force pushes and branch deletion are blocked.
 
 ### Fixed
 
+- `StreamWatchdog` rejects non-finite (`nan`, `inf`) delays and timestamps with `ValueError`, so `streamkit watchdog --drop-after nan` exits with code 2 instead of running a watchdog that never triggers.
 - Built packages (wheel) now include `streamkit/web/*`, so `streamkit dashboard` works after a normal `pip install .`.
 - `POST /api/shutdown` requires the `X-Streamkit-Action: shutdown` header, so another website cannot stop the local server with a cross-origin request.
 - README: corrected the `StreamWatchdog` example (one `update` call cannot return `show_brb`), added install-from-clone steps and direct links to good first issues.
